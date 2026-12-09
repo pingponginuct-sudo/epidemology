@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sriracha Smart Surveillance</title>
+<style>
+:root{--navy:#123b66;--blue:#1677c8;--cyan:#22b8cf;--pale:#edf6ff;--ink:#1c2d3d;--muted:#718096;--line:#e4edf5;--bg:#f4f7fb;--white:#fff;--green:#159b68;--red:#d94b5b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font-family:Tahoma,"Leelawadee UI",sans-serif;color:var(--ink)}button,input,select,textarea{font:inherit}button{cursor:pointer}
+header{background:linear-gradient(110deg,#123b66,#1677c8);color:white;padding:22px 28px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+h1{font-size:23px;margin:0 0 5px}header p{margin:0;color:#dceeff;font-size:13px}.wrap{max-width:1500px;margin:auto;padding:20px}
+.header-meta{display:flex;align-items:flex-end;flex-direction:column;gap:7px}.connection-status{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:600}.status-dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:#f5c542;box-shadow:0 0 0 3px #ffffff30}.status-dot.connected{background:#42df9b}.status-dot.offline{background:#ff7b86}.status-dot.checking{background:#f5c542}
+.nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}.nav button,.btn{border:0;border-radius:9px;padding:10px 15px;background:#e6eef7;color:var(--navy);font-weight:600}.nav button.active,.btn.primary{background:var(--blue);color:#fff}.btn.green{background:var(--green);color:white}.btn.red{background:var(--red);color:white}.btn.light{background:white;border:1px solid var(--line)}
+.page{display:none}.page.active{display:block}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:17px;box-shadow:0 3px 12px #183b6510}.metric small{color:var(--muted)}.metric strong{display:block;font-size:28px;color:var(--navy);margin-top:7px}.metric span{font-size:12px;color:var(--muted)}
+.section-title{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:20px 0 12px}.section-title h2{font-size:18px;margin:0}.cols{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}.barrow{display:grid;grid-template-columns:140px 1fr 45px;gap:10px;align-items:center;margin:12px 0;font-size:13px}.bar{height:12px;background:#eaf1f8;border-radius:20px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#1677c8,#22b8cf);border-radius:20px}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:#41566c}input,select,textarea{width:100%;border:1px solid #d5e0eb;border-radius:8px;padding:10px;background:white;color:var(--ink)}textarea{min-height:70px;resize:vertical}.formgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.field.full{grid-column:1/-1}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px}.toolbar input{max-width:320px}.tablewrap{overflow:auto;background:white;border:1px solid var(--line);border-radius:12px}table{width:100%;border-collapse:collapse;min-width:850px}th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;font-size:13px}th{background:#edf4fb;color:var(--navy);position:sticky;top:0}tr:hover td{background:#f8fbff}.pill{display:inline-block;padding:3px 8px;border-radius:30px;background:#e9f6ff;color:#1263a0;font-size:11px}
+.note{background:#fff8e8;border:1px solid #f1dfb2;color:#775b18;padding:12px 14px;border-radius:10px;font-size:13px;line-height:1.6}.muted{color:var(--muted);font-size:12px}.empty{text-align:center;padding:28px;color:var(--muted)}
+footer{text-align:center;color:#8291a2;font-size:12px;padding:25px}
+@media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}.cols{grid-template-columns:1fr}.formgrid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:560px){header{padding:18px}.wrap{padding:12px}.grid{grid-template-columns:1fr 1fr}.formgrid{grid-template-columns:1fr}.barrow{grid-template-columns:100px 1fr 35px}h1{font-size:19px}}
+</style></head>
+<body>
+<header><div><h1>ระบบเฝ้าระวังและทะเบียนรับแจ้งโรค</h1><p>Sriracha Smart Surveillance · Standalone Local Desktop</p></div><div class="header-meta"><div class="connection-status" aria-live="polite"><span id="connectionDot" class="status-dot checking"></span><span id="connectionStatus">กำลังตรวจสอบ Google Sheets...</span></div><div><span id="today"></span></div></div></header>
+<div class="wrap">
+<div class="note" id="storageNote">ไฟล์นี้ทำงานแบบ Standalone บนเครื่อง และกำลังตรวจสอบการเชื่อมต่อ Google Sheets...</div>
+<div class="nav" style="margin-top:16px">
+<button class="active" data-page="dashboard">ภาพรวม</button><button data-page="records">ทะเบียนผู้ป่วย</button><button data-page="add">เพิ่มรายการ</button><button data-page="data">นำเข้า / ส่งออก</button>
+</div>
+<section id="dashboard" class="page active">
+<div class="grid">
+<div class="card metric"><small>จำนวนรายการทั้งหมด</small><strong id="mTotal">0</strong><span>รายการแจ้งโรค</span></div>
+<div class="card metric"><small>โรคที่พบ</small><strong id="mDisease">0</strong><span>ชนิดโรคไม่ซ้ำ</span></div>
+<div class="card metric"><small>ตำบลที่พบ</small><strong id="mArea">0</strong><span>พื้นที่ไม่ซ้ำ</span></div>
+<div class="card metric"><small>รายการเดือนนี้</small><strong id="mMonth">0</strong><span>อิงวันที่เริ่มป่วย</span></div>
+</div>
+<div class="cols">
+<div class="card"><div class="section-title"><h2>จำนวนผู้ป่วยจำแนกตามโรค</h2></div><div id="diseaseBars"></div></div>
+<div class="card"><div class="section-title"><h2>จำนวนผู้ป่วยจำแนกตามตำบล</h2></div><div id="areaBars"></div></div>
+</div>
+<div class="card" style="margin-top:14px"><div class="section-title"><h2>แนวโน้มรายเดือน</h2></div><div id="monthBars"></div></div>
+</section>
+<section id="records" class="page">
+<div class="section-title"><h2>ทะเบียนรับแจ้งโรค</h2><span class="muted" id="recordCount"></span></div>
+<div class="toolbar"><input id="search" placeholder="ค้นหา ชื่อโรค / ตำบล / HN / ชื่อผู้ป่วย"><input id="fromDate" type="date" title="ตั้งแต่วันที่"><input id="toDate" type="date" title="ถึงวันที่"><button class="btn" onclick="renderTable()">ค้นหา</button><button class="btn light" onclick="clearFilters()">ล้างตัวกรอง</button></div>
+<div class="tablewrap"><table><thead><tr><th>วันที่เริ่มป่วย</th><th>ชื่อโรค</th><th>ชื่อ-สกุล</th><th>อายุ</th><th>เพศ</th><th>ตำบล</th><th>ผล Lab</th><th>สถานะ</th><th>จัดการ</th></tr></thead><tbody id="recordRows"></tbody></table></div>
+</section>
+<section id="add" class="page">
+<div class="section-title"><h2 id="formTitle">เพิ่มรายการรับแจ้งโรค</h2><span class="muted">กรอกข้อมูลเท่าที่จำเป็น</span></div>
+<div class="card"><form id="recordForm"><input type="hidden" id="editId">
+<div class="formgrid">
+<div class="field"><label>วันที่เริ่มป่วย</label><input id="onsetDate" type="date" required></div>
+<div class="field"><label>วันที่รับแจ้ง</label><input id="notifyDate" type="date"></div>
+<div class="field"><label>ชื่อโรค</label><input id="disease" list="diseaseList" required placeholder="เช่น ไข้เลือดออก"><datalist id="diseaseList"><option>ไข้เลือดออก</option><option>ไข้หวัดใหญ่</option><option>อุจจาระร่วง</option><option>COVID-19</option><option>วัณโรค</option><option>มือ เท้า ปาก</option><option>มาลาเรีย</option></datalist></div>
+<div class="field"><label>ชื่อ-สกุล</label><input id="patientName" placeholder="ไม่จำเป็นต้องระบุในชุดข้อมูลวิเคราะห์"></div>
+<div class="field"><label>HN / รหัสผู้ป่วย</label><input id="hn"></div>
+<div class="field"><label>อายุ (ปี)</label><input id="age" type="number" min="0" max="120"></div>
+<div class="field"><label>เพศ</label><select id="sex"><option value="">-- เลือก --</option><option>ชาย</option><option>หญิง</option><option>ไม่ระบุ</option></select></div>
+<div class="field"><label>จังหวัด</label><input id="province" value="ชลบุรี"></div>
+<div class="field"><label>อำเภอ</label><input id="district" value="ศรีราชา"></div>
+<div class="field"><label>ตำบล</label><input id="subdistrict" placeholder="ระบุตำบล"></div>
+<div class="field"><label>หมู่ที่</label><input id="village" placeholder="เช่น 3"></div>
+<div class="field"><label>ผลตรวจทางห้องปฏิบัติการ</label><input id="labResult" placeholder="เช่น Positive / Negative / รอผล"></div>
+<div class="field"><label>สถานะผู้ป่วย</label><select id="status"><option>กำลังรักษา</option><option>หายป่วย</option><option>เสียชีวิต</option><option>ไม่ทราบ</option></select></div>
+<div class="field"><label>แหล่งรับแจ้ง</label><input id="source" placeholder="เช่น รพ.สต. / โรงพยาบาล"></div>
+<div class="field full"><label>หมายเหตุ / อาการสำคัญ</label><textarea id="note"></textarea></div>
+</div><div class="actions"><button class="btn primary" type="submit">บันทึกข้อมูล</button><button class="btn" type="button" onclick="resetForm()">ล้างแบบฟอร์ม</button></div></form></div>
+</section>
+<section id="data" class="page">
+<div class="section-title"><h2>นำเข้าและส่งออกข้อมูล</h2></div>
+<div class="cols">
+<div class="card"><h3>นำเข้าไฟล์ CSV</h3><p class="muted">รองรับ CSV แบบ UTF-8 โดยใช้หัวคอลัมน์: onsetDate,disease,patientName,hn,age,sex,subdistrict,village,labResult,status,notifyDate,source,note</p><input type="file" id="csvFile" accept=".csv,text/csv"><div class="actions"><button class="btn primary" onclick="importCSV()">นำเข้า CSV</button></div><p class="muted">ไฟล์ Excel (.xlsx) ยังไม่รองรับในรุ่นออฟไลน์นี้ กรุณาบันทึกเป็น CSV UTF-8 ก่อนนำเข้า</p></div>
+<div class="card"><h3>สำรอง / กู้คืนข้อมูล</h3><p class="muted">ส่งออกข้อมูลทั้งหมดเป็น JSON เพื่อสำรอง หรือกู้คืนจากไฟล์ JSON ที่เคยส่งออก</p><div class="actions"><button class="btn green" onclick="exportJSON()">ดาวน์โหลดข้อมูล JSON</button><button class="btn" onclick="exportCSV()">ส่งออก CSV</button></div><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><input type="file" id="jsonFile" accept=".json,application/json"><div class="actions"><button class="btn" onclick="importJSON()">กู้คืนจาก JSON</button><button class="btn red" onclick="clearAll()">ลบข้อมูลทั้งหมด</button></div></div>
+</div>
+<div class="note" style="margin-top:14px">ข้อควรทราบ: ข้อมูลเก็บอยู่ใน Browser Profile ที่ใช้เปิดไฟล์นี้ หากล้างข้อมูลเว็บไซต์/เบราว์เซอร์หรือเปลี่ยนเครื่อง ข้อมูลอาจสูญหาย ควรส่งออก JSON สำรองเป็นประจำ</div>
+</section>
+<footer>ระบบต้นแบบเพื่อการจัดการข้อมูลเฝ้าระวังโรค · ไม่ใช่ระบบเวชระเบียน</footer>
+</div>
+<script>
+// วาง Web App URL ที่ได้จาก GAS ในค่านี้ เช่น https://script.google.com/macros/s/xxxxx/exec
+const GAS_WEB_APP_URL='https://script.google.com/macros/s/AKfycbzcQ9uUwfvYpWnBACIxU3cDYZn8Rfby61LTMkPC-d29hAmZJzszfc2yX7qWG0BWejbR/exec';
+const KEY='sriracha_surveillance_local_v1';
+const $=id=>document.getElementById(id);
+let records=loadLocal(), dashboardData=null;
+const remoteConfigured=()=>!!GAS_WEB_APP_URL.trim();
+
+function loadLocal(){try{return JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){return []}}
+function saveLocal(){localStorage.setItem(KEY,JSON.stringify(records));dashboardData=null;renderAll();renderTable()}
+function todayISO(){let d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)}
+function val(id){return ($(id).value||'').trim()}
+function go(page){document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===page));document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===page));if(page==='records')renderTable()}
+function setNote(text){$('storageNote').textContent=text}
+function setConnectionStatus(state,text){$('connectionDot').className='status-dot '+state;$('connectionStatus').textContent=text}
+
+function apiCall(action,payload){
+  payload=payload||{};
+  if(!GAS_WEB_APP_URL.trim()) return Promise.reject(new Error('ยังไม่ได้กำหนด GAS Web App URL'));
+  return new Promise((resolve,reject)=>{
+    const name='__gasCallback_'+Date.now()+'_'+Math.random().toString(16).slice(2);
+    const script=document.createElement('script');
+    const base=GAS_WEB_APP_URL.trim().replace(/[?&]+$/,'');
+    const query='action='+encodeURIComponent(action)+'&payload='+encodeURIComponent(JSON.stringify(payload))+'&callback='+name;
+    let finished=false;
+    const finish=(fn,value)=>{if(finished)return;finished=true;clearTimeout(timer);delete window[name];script.remove();fn(value)};
+    window[name]=data=>finish(resolve,data);
+    script.onerror=()=>finish(reject,new Error('เชื่อมต่อ Google Apps Script ไม่สำเร็จ'));
+    const timer=setTimeout(()=>finish(reject,new Error('การเชื่อมต่อหมดเวลา')),20000);
+    script.src=base+(base.includes('?')?'&':'?')+query;
+    document.head.appendChild(script);
+  });
+}
+
+function fromBackend(r){return {id:r.recordId||r.id||'',onsetDate:r.onsetDate||'',notifyDate:r.reportDate||r.notifyDate||'',disease:r.diseaseName||r.disease||'',patientName:r.patientName||'',hn:r.hn||'',age:String(r.ageYears??r.age??''),sex:r.sex||'',province:r.province||'',district:r.district||'',subdistrict:r.subdistrict||'',village:r.village||'',labResult:r.labResult||'',status:r.patientStatus||r.status||'',source:r.source||'',note:r.remark||r.note||''}}
+function toBackend(r){return {recordId:r.id||'',onsetDate:r.onsetDate,diseaseName:r.disease,patientName:r.patientName,hn:r.hn,ageYears:r.age,sex:r.sex,province:r.province,district:r.district,subdistrict:r.subdistrict,village:r.village,labResult:r.labResult,patientStatus:r.status,reportDate:r.notifyDate,source:r.source,remark:r.note}}
+
+async function refreshRemote(){
+  const result=await Promise.all([apiCall('getDashboardData',{}),apiCall('getDiseaseRecords',{limit:10000})]);
+  if(!result[0].success)throw new Error(result[0].error||'อ่านข้อมูลภาพรวมไม่สำเร็จ');
+  if(!result[1].success)throw new Error(result[1].error||'อ่านทะเบียนไม่สำเร็จ');
+  dashboardData=result[0];records=(result[1].records||[]).map(fromBackend);renderAll();renderTable();
+  setConnectionStatus('connected','เชื่อมต่อ Google Sheets แล้ว');
+  setNote('เชื่อมต่อ Google Sheets แล้ว ข้อมูลที่บันทึกจะถูกส่งไปยัง GAS Web App');
+}
+
+$('today').textContent=new Date().toLocaleDateString('th-TH',{dateStyle:'long'});
+document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
+$('recordForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const button=e.submitter, oldText=button.textContent;button.disabled=true;button.textContent='กำลังบันทึก...';
+  const id=$('editId').value||String(Date.now());
+  const r={id,onsetDate:val('onsetDate'),notifyDate:val('notifyDate'),disease:val('disease'),patientName:val('patientName'),hn:val('hn'),age:val('age'),sex:val('sex'),province:val('province'),district:val('district'),subdistrict:val('subdistrict'),village:val('village'),labResult:val('labResult'),status:val('status'),source:val('source'),note:val('note')};
+  try{
+    if(remoteConfigured()){
+      const result=await apiCall('saveDiseaseRecord',toBackend(r));
+      if(!result.success)throw new Error(result.error||'บันทึกข้อมูลไม่สำเร็จ');
+      await refreshRemote();
+    }else{
+      const i=records.findIndex(x=>x.id===id);if(i>=0)records[i]=r;else records.push(r);saveLocal();
+    }
+    resetForm();go('records');alert('บันทึกข้อมูลแล้ว');
+  }catch(err){alert(err.message||'เกิดข้อผิดพลาดในการบันทึกข้อมูล')}
+  finally{button.disabled=false;button.textContent=oldText}
+});
+function resetForm(){$('recordForm').reset();$('editId').value='';$('formTitle').textContent='เพิ่มรายการรับแจ้งโรค';$('province').value='ชลบุรี';$('district').value='ศรีราชา'}
+function editRecord(id){let r=records.find(x=>x.id===id);if(!r)return;Object.keys(r).forEach(k=>{if($(k))$(k).value=r[k]??''});$('editId').value=id;$('formTitle').textContent='แก้ไขรายการรับแจ้งโรค';go('add')}
+async function delRecord(id){if(!confirm('ยืนยันลบรายการนี้?'))return;try{if(remoteConfigured()){const result=await apiCall('deleteDiseaseRecord',{recordId:id});if(!result.success)throw new Error(result.error||'ลบข้อมูลไม่สำเร็จ');await refreshRemote()}else{records=records.filter(x=>x.id!==id);saveLocal()}}catch(err){alert(err.message||'เกิดข้อผิดพลาดในการลบข้อมูล')}}
+function renderTable(){let q=val('search').toLowerCase(),from=val('fromDate'),to=val('toDate');let arr=records.filter(r=>{let hay=[r.disease,r.patientName,r.hn,r.subdistrict,r.village].join(' ').toLowerCase();return(!q||hay.includes(q))&&(!from||r.onsetDate>=from)&&(!to||r.onsetDate<=to)}).sort((a,b)=>(b.onsetDate||'').localeCompare(a.onsetDate||''));$('recordCount').textContent=`แสดง ${arr.length} / ${records.length} รายการ`;$('recordRows').innerHTML=arr.length?arr.map(r=>`<tr><td>${esc(r.onsetDate)}</td><td><b>${esc(r.disease)}</b></td><td>${esc(r.patientName)}</td><td>${esc(r.age)}</td><td>${esc(r.sex)}</td><td>${esc(r.subdistrict)} ${r.village?'ม.'+esc(r.village):''}</td><td>${esc(r.labResult)}</td><td><span class="pill">${esc(r.status)}</span></td><td><button class="btn" onclick="editRecord('${esc(r.id)}')">แก้ไข</button> <button class="btn red" onclick="delRecord('${esc(r.id)}')">ลบ</button></td></tr>`).join(''):'<tr><td colspan="9" class="empty">ยังไม่มีข้อมูล</td></tr>'}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function clearFilters(){['search','fromDate','toDate'].forEach(x=>$(x).value='');renderTable()}
+function bars(el,items){let max=Math.max(1,...items.map(x=>x[1]));$(el).innerHTML=items.length?items.map(([n,v])=>`<div class="barrow"><span title="${esc(n)}">${esc(n||'ไม่ระบุ')}</span><div class="bar"><i style="width:${Math.max(2,v/max*100)}%"></i></div><b>${v}</b></div>`).join(''):'<div class="empty">ยังไม่มีข้อมูล</div>'}
+function group(key){let m={};records.forEach(r=>{let k=r[key]||'ไม่ระบุ';m[k]=(m[k]||0)+1});return Object.entries(m).sort((a,b)=>b[1]-a[1])}
+function renderAll(){
+  if(dashboardData){
+    const d=dashboardData,month=todayISO().slice(0,7),monthItem=(d.byMonth||[]).find(x=>x.label===month);
+    $('mTotal').textContent=Number(d.total||0).toLocaleString('th-TH');$('mDisease').textContent=d.diseaseCount||0;$('mArea').textContent=(d.bySubdistrict||[]).filter(x=>x.label!=='ไม่ระบุ').length;$('mMonth').textContent=monthItem?monthItem.value:0;
+    bars('diseaseBars',(d.byDisease||[]).slice(0,10).map(x=>[x.label,x.value]));bars('areaBars',(d.bySubdistrict||[]).slice(0,10).map(x=>[x.label,x.value]));bars('monthBars',(d.byMonth||[]).slice(-12).map(x=>[x.label,x.value]));return;
+  }
+  let diseases=new Set(records.map(r=>r.disease).filter(Boolean)),areas=new Set(records.map(r=>r.subdistrict).filter(Boolean)),month=todayISO().slice(0,7);$('mTotal').textContent=records.length.toLocaleString('th-TH');$('mDisease').textContent=diseases.size;$('mArea').textContent=areas.size;$('mMonth').textContent=records.filter(r=>(r.onsetDate||'').startsWith(month)).length;bars('diseaseBars',group('disease').slice(0,10));bars('areaBars',group('subdistrict').slice(0,10));let m={};records.forEach(r=>{if(r.onsetDate){let k=r.onsetDate.slice(0,7);m[k]=(m[k]||0)+1}});bars('monthBars',Object.entries(m).sort((a,b)=>a[0].localeCompare(b[0])).slice(-12))
+}
+function download(name,content,type){let a=document.createElement('a'),u=URL.createObjectURL(new Blob([content],{type}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function exportJSON(){download('sriracha-surveillance-backup-'+todayISO()+'.json',JSON.stringify(records,null,2),'application/json')}
+const fields=['onsetDate','disease','patientName','hn','age','sex','subdistrict','village','labResult','status','notifyDate','source','note'];
+function csvCell(v){return '"'+String(v??'').replace(/"/g,'""')+'"'}
+function exportCSV(){let lines=[fields.join(','),...records.map(r=>fields.map(k=>csvCell(r[k])).join(','))];download('sriracha-surveillance-'+todayISO()+'.csv','\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8')}
+function parseCSV(t){let rows=[],row=[],s='',q=false;for(let i=0;i<t.length;i++){let c=t[i];if(q){if(c==='"'&&t[i+1]==='"'){s+='"';i++}else if(c==='"')q=false;else s+=c}else{if(c==='"')q=true;else if(c===','){row.push(s);s=''}else if(c==='\n'){row.push(s.replace(/\r$/,''));rows.push(row);row=[];s=''}else s+=c}}if(s.length||row.length){row.push(s.replace(/\r$/,''));rows.push(row)}return rows}
+async function importCSV(){let f=$('csvFile').files[0];if(!f)return alert('กรุณาเลือกไฟล์ CSV');let rd=new FileReader();rd.onload=async()=>{try{let rows=parseCSV(rd.result.replace(/^\ufeff/,''));if(rows.length<2)return alert('ไม่พบข้อมูลในไฟล์');let heads=rows[0].map(x=>x.trim()),items=[];rows.slice(1).forEach(row=>{if(!row.some(Boolean))return;let r={id:String(Date.now())+'_'+Math.random().toString(16).slice(2)};heads.forEach((h,i)=>{if(fields.includes(h))r[h]=row[i]||''});if(r.disease)items.push(r)});if(remoteConfigured()){for(const r of items){const result=await apiCall('saveDiseaseRecord',toBackend(r));if(!result.success)throw new Error(result.error||'นำเข้าข้อมูลไม่สำเร็จ')}await refreshRemote()}else{records.push(...items);saveLocal()}alert(`นำเข้าสำเร็จ ${items.length} รายการ`);$('csvFile').value=''}catch(err){alert(err.message||'นำเข้า CSV ไม่สำเร็จ')}};rd.readAsText(f,'UTF-8')}
+function importJSON(){if(remoteConfigured())return alert('โหมด Google Sheets ไม่รองรับการแทนที่ข้อมูลทั้งหมดจาก JSON เพื่อป้องกันการลบข้อมูลโดยไม่ตั้งใจ');let f=$('jsonFile').files[0];if(!f)return alert('กรุณาเลือกไฟล์ JSON');let rd=new FileReader();rd.onload=()=>{try{let data=JSON.parse(rd.result);if(!Array.isArray(data))throw Error();if(!confirm('การกู้คืนจะแทนที่ข้อมูลปัจจุบันทั้งหมด ต้องการดำเนินการต่อหรือไม่?'))return;records=data;saveLocal();alert('กู้คืนข้อมูลสำเร็จ')}catch(e){alert('ไฟล์ JSON ไม่ถูกต้อง')}};rd.readAsText(f,'UTF-8')}
+async function clearAll(){if(remoteConfigured())return alert('โหมด Google Sheets ปิดการลบทั้งหมดจากหน้าเว็บ กรุณาจัดการใน Spreadsheet โดยผู้มีสิทธิ์');if(confirm('ยืนยันลบข้อมูลทั้งหมด? การดำเนินการนี้ย้อนกลับไม่ได้')){records=[];saveLocal()}}
+
+renderAll();renderTable();
+setConnectionStatus('checking','กำลังตรวจสอบ Google Sheets...');
+if(remoteConfigured())refreshRemote().catch(err=>{dashboardData=null;setConnectionStatus('offline','เชื่อมต่อ Google Sheets ไม่ได้');setNote('เชื่อมต่อ GAS ไม่สำเร็จ: '+(err.message||err)+' · ข้อมูลที่เห็นเป็นข้อมูลในเครื่อง และการบันทึกจะยังไม่ส่งขึ้น Google Sheets จนกว่าจะแก้ URL/สิทธิ์');renderAll();renderTable()});
+else{setConnectionStatus('offline','ยังไม่ได้ตั้งค่า Google Sheets URL');setNote('ไฟล์ทำงานแบบ Standalone ในเครื่อง แต่ยังไม่ได้ตั้งค่า GAS Web App URL')}
+</script></body></html>
